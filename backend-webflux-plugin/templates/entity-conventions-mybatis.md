@@ -96,7 +96,7 @@ collection as a critical issue — the fix is always "move to
 
 ## Mapper XML
 
-`src/main/resources/mapper/EmployeeMapper.xml` — and `application.yml` must carry
+`{moduleDir}/src/main/resources/mapper/EmployeeMapper.xml` (`{moduleDir}/` is nothing without a module) — and `application.yml` must carry
 `mybatis.mapper-locations: classpath:mapper/**/*.xml`: the starter's default is empty, and on its own
 MyBatis looks only next to the interface's package path, so an unregistered XML surfaces as
 `BindingException: Invalid bound statement` on the first call, not at startup:

@@ -16,17 +16,34 @@
 # every directory with its own build file up to four levels down, in the working tree or the index
 # (a module staged but deleted from disk is still what the commit contains).
 #
-# Usage: source-tree-hash.sh [appDir] [--staged]   -- appDir is the Gradle root (where settings.gradle lives)
+# With --module the subprojects are only that project and the ones it depends on through
+# `project(':x')`, transitively (Decision 13), so a change in an unrelated module leaves the hash
+# alone. When gradle-projects.sh cannot establish that list for certain, every subproject is hashed, as
+# without --module: the hash covers too much, never too little.
+#
+# Included builds (`includeBuild(...)` in settings) are hashed whole in both scopes, build/ and .gradle/
+# output aside: they have their own settings, subprojects and version catalog.
+#
+# Usage: source-tree-hash.sh [appDir] [--staged] [--module <:path>]   -- appDir is the Gradle root (where settings.gradle lives)
 #   default   the working tree -- what be-verify built and tested
 #   --staged  the index -- what be-commit is about to commit, as git will write it (an intent-to-add
 #             entry is not part of a commit); equal to the working-tree hash only when every change
 #             under the paths is staged and nothing untracked is left behind
+#   --module  the Gradle project path of the configured module; stderr says which scope was taken
+#             (`source-tree-hash: scope module` or `source-tree-hash: scope full (<reason>)`)
 # Outside a git repository only the working-tree form exists (a throwaway repository is used).
 # Contract: on success exactly one 40-hex object id on stdout and exit 0; anything else is a
 # failure the caller must treat as "no hash" (exit 1, message on stderr). Callers check both.
 set -euo pipefail
-MODE=working; DIR=.
-for a in "$@"; do case "$a" in --staged) MODE=staged ;; *) DIR=$a ;; esac; done
+MODE=working; DIR=.; MODULE=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --staged) MODE=staged ;;
+        --module) shift; MODULE=${1:-}; [ -n "$MODULE" ] || { echo "source-tree-hash: --module needs a project path" >&2; exit 1; } ;;
+        *) DIR=$1 ;;
+    esac; shift
+done
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 cd "$DIR" 2>/dev/null || { echo "source-tree-hash: no such directory: $DIR" >&2; exit 1; }
 EMPTY_TREE=4b825dc642cb6eb9a060e54bf8d69288fbee4904
 # Every temp name is set here, never inherited: the trap removes exactly what this run created.
@@ -42,7 +59,7 @@ module_paths() {   # $1 = module dir ("" = root): the gate inputs under it
     printf '%s\n' "${m}src" "${m}build.gradle" "${m}build.gradle.kts" "${m}gradle.properties" "${m}config"
     # the build's settings, wrapper and buildSrc belong to the Gradle root only -- a subproject's
     # own settings file (a nested standalone build) is not an input of the outer build
-    [ -z "$1" ] && printf '%s\n' "settings.gradle" "settings.gradle.kts" "gradlew" "gradlew.bat" "gradle" \
+    [ -z "$1" ] && printf '%s\n' "settings.gradle" "settings.gradle.kts" "gradlew" "gradlew.bat" "gradle" "libs" \
         "buildSrc/src" "buildSrc/build.gradle" "buildSrc/build.gradle.kts" "buildSrc/settings.gradle" "buildSrc/settings.gradle.kts" "buildSrc/gradle.properties"
     return 0
 }
@@ -61,6 +78,22 @@ settings_text() {   # $1 = settings file: comments stripped, newlines joined
         git cat-file -e ":./$1" 2>/dev/null && src=$(git show ":./$1") || return 0
     else [ -f "$1" ] && src=$(cat "$1") || return 0; fi
     printf '%s\n' "$src" | sed -E 's#//.*$##; s/^[[:space:]]*#.*$//' | tr '\n' ' '
+}
+projects_query() {   # gradle-projects.sh on the same files this hash reads
+    if [ "$MODE" = staged ] && [ $IN_GIT = 1 ]; then bash "$HERE/gradle-projects.sh" "$@" --staged; else bash "$HERE/gradle-projects.sh" "$@"; fi
+}
+external() {   # $1 = what, $2 = path: an input this repository cannot hash
+    # refuse, so a "verified" tree is never one whose inputs changed unseen (BEWF_IGNORE_EXTERNAL=1 accepts the omission)
+    if [ "${BEWF_IGNORE_EXTERNAL:-}" = 1 ]; then echo "source-tree-hash: $1 outside the repository not hashed: $2" >&2
+    else echo "source-tree-hash: $1 outside the repository cannot be hashed: $2 (set BEWF_IGNORE_EXTERNAL=1 to accept)" >&2; exit 1; fi
+}
+# a file under these paths that names a project can add a dependency the build files do not show
+names_a_project() {
+    local re="(^|[^A-Za-z0-9_])(project|findProject|evaluationDependsOn)[[:space:]]*\\(|(^|[^A-Za-z0-9_])projects\\.[A-Za-z]" p lit=()
+    for p in "$@"; do lit+=(":(literal)$p"); done
+    if [ $IN_GIT = 0 ]; then grep -rqE --exclude-dir=build --exclude-dir=.gradle --include='*.gradle' --include='*.kts' --include='*.kt' --include='*.java' --include='*.groovy' -- "$re" "$@" 2>/dev/null; return; fi
+    local how=--untracked; [ "$MODE" = staged ] && how=--cached
+    git grep -lE $how -e "$re" -- "${lit[@]}" 2>/dev/null | grep -qE '\.(gradle|kts|kt|java|groovy)$'
 }
 subprojects() {
     # every pipeline here ends in `|| true`: the function runs in a subshell under set -e/pipefail,
@@ -93,13 +126,42 @@ subprojects() {
         done; true; } || true
 }
 PATHS=(); while IFS= read -r p; do PATHS+=("$p"); done < <(module_paths "")
+INCLUDED=(); WHY=""
+if builds=$(projects_query included-builds); then :
+else
+    # an includeBuild this script cannot resolve is an input it cannot hash in either scope
+    echo "source-tree-hash: the included builds cannot be read from settings" >&2; exit 1
+fi
+while IFS= read -r d; do
+    case "$d" in "") ;; /*|../*|..|[A-Za-z]:*) external "included build" "$d" ;; *) INCLUDED+=("$d"); PATHS+=("$d") ;; esac
+done <<< "$builds"
+MODULES=""
+if [ -n "$MODULE" ]; then
+    # a module that settings does not include is a wrong config, not a reason to hash everything
+    projects_query dir "$MODULE" >/dev/null || exit 1
+    # word lists instead of an empty-array expansion: bash 3.2 rejects that under set -u
+    if names_a_project buildSrc gradle ${INCLUDED[@]+"${INCLUDED[@]}"}; then WHY="a build plugin or script names a project"
+    elif MODULES=$(projects_query closure "$MODULE"); then :
+    else MODULES=""; WHY="the dependency list is not certain"; fi
+    while IFS= read -r d; do case "$d" in /*|../*|..|[A-Za-z]:*) external "project dir" "$d" ;; esac; done <<< "$MODULES"
+    if [ -z "$WHY" ]; then echo "source-tree-hash: scope module" >&2; else echo "source-tree-hash: scope full ($WHY)" >&2; fi
+fi
+if [ -z "$MODULES" ]; then MODULES=$(subprojects); fi
 while IFS= read -r d; do
     [ "$d" = "__EXTERNAL__" ] && exit 1
+    [ -n "$d" ] || continue
     while IFS= read -r p; do PATHS+=("$p"); done < <(module_paths "$d")
-done < <(subprojects)
+done <<< "$MODULES"
 # git pathspecs are globs (`lib[1]`, `lib*`) and `!`/`:` are magic: every path is passed literally
 LIT=(); for p in "${PATHS[@]}"; do LIT+=(":(literal)$p"); done
 
+drop_build_output() {   # $1 = index file: build/ and .gradle/ of an included build, not a source package named build
+    [ ${#INCLUDED[@]} -gt 0 ] || return 0
+    local lit=() d; for d in "${INCLUDED[@]}"; do lit+=(":(literal)$d"); done
+    GIT_INDEX_FILE="$1" git ls-files -z -- "${lit[@]}" \
+        | { while IFS= read -r -d '' e; do case "/$e" in */src/*) case "/${e%%/src/*}/" in */build/*|*/.gradle/*) printf '%s\0' "$e" ;; esac ;; */build/*|*/.gradle/*) printf '%s\0' "$e" ;; esac; done; true; } \
+        | GIT_INDEX_FILE="$1" git update-index -z --force-remove --stdin
+}
 emit() {   # the contract above: a tree id or nothing
     local id; id=$(GIT_INDEX_FILE="$1" git write-tree) || exit 1
     if [[ $id =~ ^[0-9a-f]{40}$ ]]; then echo "$id"; else echo "source-tree-hash: git write-tree produced no tree id" >&2; exit 1; fi
@@ -112,6 +174,7 @@ if [ $IN_GIT = 0 ]; then
     add=(); for p in "${PATHS[@]}"; do [ -e "$p" ] && ! git check-ignore -q -- "$p" && add+=(":(literal)$p"); done
     [ ${#add[@]} -eq 0 ] && { echo "$EMPTY_TREE"; exit 0; }
     git add -A -- "${add[@]}" 2>/dev/null || { echo "source-tree-hash: git add failed" >&2; exit 1; }
+    drop_build_output "$GIT_DIR/index"
     emit "$GIT_DIR/index"; exit 0
 fi
 
@@ -158,4 +221,5 @@ fi
 git ls-files -t -z -- "${LIT[@]}" 2>/dev/null \
     | { while IFS= read -r -d '' e; do if [ "${e:0:2}" = "S " ]; then printf '%s\0' "${e:2}"; fi; done; true; } \
     | GIT_INDEX_FILE="$T2" git update-index -z --force-remove --stdin
+drop_build_output "$T2"
 emit "$T2"

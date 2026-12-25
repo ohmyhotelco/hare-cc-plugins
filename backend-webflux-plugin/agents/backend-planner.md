@@ -45,7 +45,7 @@ The skill will provide these parameters in the prompt:
    - List their names and fields to avoid duplicates
 2. **Existing domains** -- scan `{config.sourceDir}/{config.basePackage}/` for domain sub-packages containing `api/` directories
    - Identify URL patterns from existing controllers
-3. **Existing migrations** -- scan `src/main/resources/migration/` to determine the next migration version number
+3. **Existing migrations** -- scan `{config.moduleDir}/src/main/resources/migration/` (no prefix when `config.moduleDir` is empty or absent) to determine the next migration version number
 4. **Existing commands/queries** -- scan `command/`, `commandmodel/`, `query/`, `querymodel/` packages
    - Identify naming patterns in use
 

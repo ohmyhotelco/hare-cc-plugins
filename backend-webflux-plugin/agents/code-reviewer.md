@@ -27,7 +27,7 @@ The skill will provide these parameters in the prompt:
 1. Read `${CLAUDE_PLUGIN_ROOT}/templates/core-conventions.md` for naming/coding conventions (a trimmed,
    execution-facing subset of ${CLAUDE_PLUGIN_ROOT}/CLAUDE.md)
 2. Read `config` to extract: `basePackage`, `sourceDir`, `testDir`, `architecture`, `dataProfile`, `webLayer`, `database`, `checkstyle`, `lombokEnabled`
-3. Scan `targetPath` to identify all Java files for review, **and the matching test tree under `config.testDir`** — the same path relative to `sourceDir`, so `{sourceDir}/{basePackage}/hr/` pairs with `{testDir}/{basePackage}/hr/` (Dimension 5 judges test naming, assertions and coverage — it cannot from production code alone), and — when the path is the base package — `src/main/resources/migration/*.sql` and `src/main/resources/mapper/*.xml` as well: the Data Layer dimension's migration and MyBatis checks are about those files, and a `targetPath` limited to `{domain}/` cannot see them. `filesReviewed` in the envelope is the count of exactly these files — production `.java` + test `.java` + resources — and `be-review` recomputes the same count
+3. Scan `targetPath` to identify all Java files for review, **and the matching test tree under `config.testDir`** — the same path relative to `sourceDir`, so `{sourceDir}/{basePackage}/hr/` pairs with `{testDir}/{basePackage}/hr/` (Dimension 5 judges test naming, assertions and coverage — it cannot from production code alone), and — when the path is the base package — `{config.moduleDir}/src/main/resources/migration/*.sql` and `{config.moduleDir}/src/main/resources/mapper/*.xml` (no prefix when `config.moduleDir` is empty or absent) as well: the Data Layer dimension's migration and MyBatis checks are about those files, and a `targetPath` limited to `{domain}/` cannot see them. `filesReviewed` in the envelope is the count of exactly these files — production `.java` + test `.java` + resources — and `be-review` recomputes the same count
 4. Categorize files: entities, repositories/mappers, commands, executors, queries, processors, views, routers/handlers/controllers, tests, exceptions, validators, configs
 5. If `planFile` is provided:
    - Read `plan.json` and parse entities, commands, queries, endpoints, exceptions, validationRules, testScenarios
@@ -49,7 +49,7 @@ Evaluate each dimension and score 1-10:
 - URL naming: kebab-case, plural resources
 - Request/response DTO naming consistency with conventions
 - Router/Handler pair present for functional style, or `@ResponseStatus`/`@ExceptionHandler` present for annotated style — flag whichever style is used but missing its own completeness requirement
-- Both `RouterFunction` and `@RestController` used for the same domain → **warning** (see ${CLAUDE_PLUGIN_ROOT}/CLAUDE.md web layer rule; only one style per domain)
+- Both `RouterFunction` and `@RestController` used for the same domain → **warning** (see ${CLAUDE_PLUGIN_ROOT}/CLAUDE.md web layer rule; only one style per domain). Judge per domain: a module may hold both styles, and an existing domain that keeps a style other than `config.webLayer` is not an issue (Decision 11); a new domain that does not use `config.webLayer` is a **warning**
 - Pagination pattern: max page size enforced, sensible defaults
 - Error response consistency
 - All handler/controller methods return `Mono`/`Flux`, never a materialized/blocking type
@@ -92,7 +92,7 @@ Apply the sub-checks matching `config.dataProfile` for each file (both sets when
 
 #### Dimension 3: Clean Code
 
-- Checkstyle compliance: when `config.checkstyle == true`, judge by the **project's** `config/checkstyle/checkstyle.xml` (read it — its modules are the active rules); `${CLAUDE_PLUGIN_ROOT}/templates/checkstyle-config.md` is only the default `be-init` scaffolds when the project has none. Never flag a rule the project's file does not carry as a checkstyle violation.
+- Checkstyle compliance: when `config.checkstyle == true`, judge by the **project's** `config/checkstyle/checkstyle.xml` at the Gradle root, or the file the module's build names with `configDirectory`, `config` or `configFile` (read it — its modules are the active rules); `${CLAUDE_PLUGIN_ROOT}/templates/checkstyle-config.md` is only the default `be-init` scaffolds when the project has none. Never flag a rule the project's file does not carry as a checkstyle violation.
 - DRY violations: duplicate code blocks across classes
 - Long methods (>30 lines)
 - Deep nesting (>3 levels of indentation) — note that reactive chains often nest via

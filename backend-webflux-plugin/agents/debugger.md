@@ -68,9 +68,9 @@ For each hypothesis (starting with most likely):
 
 1. **Apply the fix** — make the targeted code change
 2. **Run verification**:
-   - If test failure: run the failing test class
+   - If test failure: run the failing test class (`{gradleCommand} {config.taskPrefix}test --tests {testClass}`)
    - If build error: run the build
-   - If compilation: run `{gradleCommand} classes` (`config.gradleCommand`; absent → `./gradlew`)
+   - If compilation: run `{gradleCommand} {config.taskPrefix}classes` (`config.gradleCommand`; absent → `./gradlew`; no prefix when `config.taskPrefix` is empty or absent)
 3. **Check result**:
    - If verification passes: proceed to Phase 4 (Confirm)
    - If verification fails: **revert the change** and try the next hypothesis

@@ -45,7 +45,7 @@ multiple documents — it is not repeated per document.
    single document's own implementation
 5. Read `config.webLayer` and read `${CLAUDE_PLUGIN_ROOT}/templates/web-layer-functional.md` or
    `${CLAUDE_PLUGIN_ROOT}/templates/web-layer-annotated.md` to match
-6. Read `config` to extract: `buildCommand`, `testCommand`, `basePackage`, `sourceDir`, `testDir`, `architecture`
+6. Read `config` to extract: `gradleCommand` (absent → `./gradlew`), `taskPrefix`, `moduleDir`, `buildCommand`, `testCommand`, `basePackage`, `sourceDir`, `testDir`, `architecture`
 7. If writing any request-scoped logging (a filter, interceptor, or handler that sets a
    correlation/request ID for log lines), follow the MDC/Reactor context-propagation pattern
    in `${CLAUDE_PLUGIN_ROOT}/skills/be-logging/SKILL.md` rule 7 exactly — that file is the single source of truth
@@ -98,7 +98,7 @@ If the minimum method signature required for this scenario does not exist:
 Run the test class:
 
 ```bash
-{testCommand} --tests {fullTestClassName}   # multi-module: {gradleCommand} :{module}:test --tests …, see ${CLAUDE_PLUGIN_ROOT}/templates/tdd-rules.md
+{gradleCommand} {config.taskPrefix}test --tests {fullTestClassName}   # no prefix when config.taskPrefix is empty, see ${CLAUDE_PLUGIN_ROOT}/templates/tdd-rules.md
 ```
 
 - **Expected**: test FAILS on assertion (not compilation)
@@ -123,7 +123,7 @@ Run the test class:
 Run the entire test class:
 
 ```bash
-{testCommand} --tests {fullTestClassName}   # multi-module: {gradleCommand} :{module}:test --tests …, see ${CLAUDE_PLUGIN_ROOT}/templates/tdd-rules.md
+{gradleCommand} {config.taskPrefix}test --tests {fullTestClassName}   # no prefix when config.taskPrefix is empty, see ${CLAUDE_PLUGIN_ROOT}/templates/tdd-rules.md
 ```
 
 - **Expected**: ALL tests in the class pass

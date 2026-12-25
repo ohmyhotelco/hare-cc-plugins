@@ -28,7 +28,7 @@ The skill will provide these parameters in the prompt:
 2. Read `${CLAUDE_PLUGIN_ROOT}/templates/tdd-rules.md` for TDD methodology
 3. Read `reportFile` — parse the full review report JSON
 4. Extract all issues sorted by severity (critical first, then warning, then suggestion)
-5. Read `config` to extract: `gradleCommand` (absent in a config written before it existed → `./gradlew`), `buildCommand`, `testCommand`, `basePackage`, `sourceDir`, `testDir`
+5. Read `config` to extract: `gradleCommand` (absent in a config written before it existed → `./gradlew`), `taskPrefix`, `buildCommand`, `testCommand`, `basePackage`, `sourceDir`, `testDir`
 
 ### Phase 1: Classify Fixes
 
@@ -60,7 +60,7 @@ Process issues in order: critical → warning → suggestion.
 #### For TDD-Required Fixes
 
 1. Write a test that exposes the issue (RED)
-2. Run test class: `{testCommand} --tests {testClass}` (10-minute timeout; multi-module: `{gradleCommand} :{module}:test --tests {testClass}`, the subproject owning the file)
+2. Run test class: `{gradleCommand} {config.taskPrefix}test --tests {testClass}` (10-minute timeout; no prefix when `config.taskPrefix` is empty or absent)
 3. Verify test fails for the expected reason
 4. Apply minimum fix to pass the test (GREEN)
 5. Run test class again — verify all tests pass
@@ -80,7 +80,7 @@ Process issues in order: critical → warning → suggestion.
 
 1. Read the file at the specified line
 2. Apply the targeted edit
-3. Run compilation check: `{gradleCommand} classes testClasses` (verify no new errors — test-quality fixes edit test sources, which `classes` alone never compiles)
+3. Run compilation check: `{gradleCommand} {config.taskPrefix}classes {config.taskPrefix}testClasses` (verify no new errors — test-quality fixes edit test sources, which `classes` alone never compiles)
 4. If the compilation check fails, revert this specific edit (restore the pre-edit content you read in item 1) and reclassify the issue as
    `escalated`, with the compilation error as the reason — do not leave a broken edit in the
    tree while continuing to the next issue

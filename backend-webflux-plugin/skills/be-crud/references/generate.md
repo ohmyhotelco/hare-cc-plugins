@@ -6,7 +6,7 @@ Part of the `be-crud` skill. `{pluginRoot}` is the plugin root the skill states.
 
 **Precondition — the project exists.** This skill writes sources and a migration *into* a Spring
 Boot WebFlux project; it generates no build file, wrapper or application class. Before reading
-templates, confirm `build.gradle.kts`/`build.gradle` declares what the entity's profile compiles
+templates, confirm the module's `build.gradle.kts`/`build.gradle` (`{moduleDir}/`, plus what the root build file declares for it) declares what the entity's profile compiles
 against — `spring-boot-starter-webflux`, `com.github.f4b6a3:uuid-creator`, the Boot 4 test starters the generated tests need — `spring-boot-starter-test`, `spring-boot-starter-webflux-test` (`WebTestClient`), `io.projectreactor:reactor-test` and, for `r2dbc`, `spring-boot-starter-data-r2dbc-test` (`@DataR2dbcTest`), for `mybatis`, `mybatis-spring-boot-starter-test` — and for `r2dbc`:
 `spring-boot-starter-data-r2dbc` + `io.asyncer:r2dbc-mysql` **≥ 1.4.2** (the first release whose compatibility table lists Boot 4; 1.4.0/1.4.1 are not it — pin 1.4.3); for `mybatis`:
 `org.mybatis.spring.boot:mybatis-spring-boot-starter:4.x` (the 3.0.x line targets Boot 3 and fails
@@ -47,7 +47,7 @@ Generate the following files in order. Use the entity's resolved `dataProfile` (
 
 #### 1. Manual SQL Migration
 
-File: `src/main/resources/migration/V{next}__create_{snake_case_entity}_table.sql`
+File: `{moduleDir}/src/main/resources/migration/V{next}__create_{snake_case_entity}_table.sql`
 
 - Determine `{next}` and `{snake_case_entity}` using the Shared Derivation Rules above
 - Generate `CREATE TABLE IF NOT EXISTS` (rerunnable) with MySQL syntax; every unique field gets a **named** constraint `CONSTRAINT uk_{table}_{column} UNIQUE ({column})` — the executor maps a `DataIntegrityViolationException` to `Duplicate{Field}Exception` only when the message names that constraint: `sequence BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY`, `id CHAR(36) NOT NULL` with `CONSTRAINT uk_{table}_id UNIQUE (id)`, custom fields, `created_at DATETIME(6) NOT NULL`, `updated_at DATETIME(6) NOT NULL`, `ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`
@@ -58,7 +58,7 @@ File: `src/main/resources/migration/V{next}__create_{snake_case_entity}_table.sq
 
 **R2DBC**: File: `{sourceDir}/{basePackage}/data/{EntityName}.java` — `@Table`/`@Column`-annotated class per `{pluginRoot}/templates/entity-conventions-r2dbc.md` Entity Template.
 
-**MyBatis**: File: `{sourceDir}/{basePackage}/data/{EntityName}.java` — plain POJO, no annotations, per `{pluginRoot}/templates/entity-conventions-mybatis.md` Entity (POJO) Template. Also generate `{sourceDir}/{basePackage}/data/{EntityName}Mapper.java` (interface) and `src/main/resources/mapper/{EntityName}Mapper.xml` — every interface method with a bound statement — and, once per project, `{sourceDir}/{basePackage}/data/UuidTypeHandler.java` (the template's result map and `#{id}` parameters name it; MyBatis has no built-in UUID handler — **every** `UUID`-typed field gets the same `typeHandler=` on its `<result>` and on each `#{}` that binds it, not only `id`) and the `mybatis.mapper-locations: classpath:mapper/**/*.xml` entry in `application.yml` (without it the XML is never loaded — see the template).
+**MyBatis**: File: `{sourceDir}/{basePackage}/data/{EntityName}.java` — plain POJO, no annotations, per `{pluginRoot}/templates/entity-conventions-mybatis.md` Entity (POJO) Template. Also generate `{sourceDir}/{basePackage}/data/{EntityName}Mapper.java` (interface) and `{moduleDir}/src/main/resources/mapper/{EntityName}Mapper.xml` — every interface method with a bound statement — and, once per project, `{sourceDir}/{basePackage}/data/UuidTypeHandler.java` (the template's result map and `#{id}` parameters name it; MyBatis has no built-in UUID handler — **every** `UUID`-typed field gets the same `typeHandler=` on its `<result>` and on each `#{}` that binds it, not only `id`) and the `mybatis.mapper-locations: classpath:mapper/**/*.xml` entry in `application.yml` (without it the XML is never loaded — see the template).
 
 Both: Lombok `@Getter`, `@Setter` when `config.lombokEnabled == true`; otherwise emit a plain getter and setter per field — the executors and processors call `getId()`/`setEmail()`/…, so private fields alone do not compile.
 

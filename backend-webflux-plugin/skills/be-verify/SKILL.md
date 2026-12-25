@@ -96,16 +96,17 @@ command timed out after 600000ms"` or `"verification tooling error: ./gradlew:
 command not found"`), and continue to the remaining steps per the "always run all
 steps" rule in Constraints.
 
-Before 1.1, record the tree the gate is about to run against: `tree=$(${CLAUDE_PLUGIN_ROOT}/scripts/source-tree-hash.sh)` (src/, build and settings files, config/, gradle/ — content-hashed). The script's contract: exit 0 and exactly one 40-hex id, or it failed — a non-zero exit or an empty or non-hex value is a tooling error: mark `Overall: FAIL` with reason `verification tooling error: source-tree-hash.sh …` and record no tree (an empty value compared to another empty value would read as "unchanged"). Step 3 stores it as `pipeline.verification.tree`; `be-review`, `be-commit` and `be-jira-auto` recompute it and refuse a `verified` status whose tree has since changed — the status alone says nothing about the code it was earned on.
+Before 1.1, record the tree the gate is about to run against: `tree=$(${CLAUDE_PLUGIN_ROOT}/scripts/source-tree-hash.sh)`, with `--module {module}` when `config.module` is set (stderr then says whether the hash covers the module and its project dependencies or every subproject; both are valid) (src/, build and settings files, config/, gradle/ — content-hashed). The script's contract: exit 0 and exactly one 40-hex id, or it failed — a non-zero exit or an empty or non-hex value is a tooling error: mark `Overall: FAIL` with reason `verification tooling error: source-tree-hash.sh …` and record no tree (an empty value compared to another empty value would read as "unchanged"). Step 3 stores it as `pipeline.verification.tree`; `be-review`, `be-commit` and `be-jira-auto` recompute it and refuse a `verified` status whose tree has since changed — the status alone says nothing about the code it was earned on.
 
 `{config.gradleCommand}` below is the wrapper (`./gradlew`); a config written before the key existed
-has none — use `./gradlew`. Never append a task to `buildCommand`: it already runs `build`, so every
+has none — use `./gradlew`. `{taskPrefix}` is `config.taskPrefix` (`:orders-api:`), nothing when it is empty or
+absent; it goes on every task, so only the configured module is built and tested. `{moduleDir}/` is nothing when `config.moduleDir` is empty or absent. Never append a task to `buildCommand`: it already runs `build`, so every
 row would run the whole build and one failure would surface in all of them.
 
 #### 1.1: Compilation Check
 
 ```bash
-{config.gradleCommand} classes testClasses 2>&1
+{config.gradleCommand} {taskPrefix}classes {taskPrefix}testClasses 2>&1
 ```
 
 - **Pass**: exit code 0, no `error:` lines
@@ -114,29 +115,31 @@ row would run the whole build and one failure would surface in all of them.
 #### 1.2: Checkstyle Check (if `config.checkstyle == true`)
 
 ```bash
-{config.gradleCommand} checkstyleMain checkstyleTest 2>&1
+{config.gradleCommand} {taskPrefix}checkstyleMain {taskPrefix}checkstyleTest 2>&1
 ```
 
 - **Pass**: exit code 0, no violations
-- **Fail**: parse violation count from output or XML report at `build/reports/checkstyle/`
+- **Fail**: parse violation count from output or XML report at `{moduleDir}/build/reports/checkstyle/`
 - **Skip**: if `config.checkstyle == false`
 
 #### 1.3: Test Check
 
 ```bash
-{config.testCommand} 2>&1
+{config.gradleCommand} {taskPrefix}test 2>&1      # with config.module set
+{config.testCommand} 2>&1                          # without a module
 ```
 
 - **Pass**: exit code 0, all tests pass
 - **Fail**: collect failed test names and assertion error messages
-- Counts: Gradle prints no per-test numbers on a passing run, so read them from the JUnit XML it always writes — every `build/test-results/test/TEST-*.xml` under the project (a multi-module build writes one set per subproject; `buildSrc/` excluded), summing the `tests`, `failures`, `errors`, `skipped` attributes of each `<testsuite>` (`passed = tests − failures − errors − skipped`). Never infer a count from console output that does not carry one
+- Counts: Gradle prints no per-test numbers on a passing run, so read them from the JUnit XML it always writes — with `config.module` set only `{moduleDir}/build/test-results/test/TEST-*.xml`, whatever other subprojects left behind; without it every `build/test-results/test/TEST-*.xml` under the project (a multi-module build writes one set per subproject; `buildSrc/` excluded), summing the `tests`, `failures`, `errors`, `skipped` attributes of each `<testsuite>` (`passed = tests − failures − errors − skipped`). Never infer a count from console output that does not carry one
 
 #### 1.4: Full Build Check
 
 Note: Gradle caching ensures previously-passed tasks complete instantly. This step catches integration issues not covered by individual checks (e.g., resource processing, annotation processing, jar packaging).
 
 ```bash
-{config.buildCommand} 2>&1
+{config.gradleCommand} {taskPrefix}build 2>&1     # with config.module set
+{config.buildCommand} 2>&1                         # without a module
 ```
 
 - **Pass**: exit code 0, clean build
@@ -146,13 +149,13 @@ Note: Gradle caching ensures previously-passed tasks complete instantly. This st
 #### 1.5: Coverage Check (if `config.coverage == true`) — report-only, see `docs/decisions.md` Decision 6
 
 ```bash
-{config.gradleCommand} jacocoTestReport 2>&1
+{config.gradleCommand} {taskPrefix}jacocoTestReport 2>&1
 ```
 
-- **Pass**: task completes successfully and at least one `build/reports/jacoco/test/jacocoTestReport.xml` exists and is parseable — at the root, or one per subproject in a multi-module build (`buildSrc/` excluded); the percentage below sums the `LINE` counters across them
+- **Pass**: task completes successfully and with `config.module` set `{moduleDir}/build/reports/jacoco/test/jacocoTestReport.xml` exists and is parseable; without it at least one `build/reports/jacoco/test/jacocoTestReport.xml` does — at the root, or one per subproject in a multi-module build (`buildSrc/` excluded), and the percentage below sums the `LINE` counters across them
 - **Fail**: task fails, or no XML report exists / one is unparseable
 - **Skip**: if `config.coverage == false`
-- **1.3 FAILed**: run `{config.gradleCommand} jacocoTestReport -x test` instead — the report task reads the execution data 1.3 wrote; without `-x test` it re-runs the red suite first
+- **1.3 FAILed**: run `{config.gradleCommand} {taskPrefix}jacocoTestReport -x {taskPrefix}test` instead — the report task reads the execution data 1.3 wrote; without the `-x` it re-runs the red suite first
 - Parse the line-coverage percentage from the XML report's top-level `<counter type="LINE">` element:
   `linePercent = covered / (covered + missed) * 100`, rounded to 1 decimal place — see `${CLAUDE_PLUGIN_ROOT}/templates/coverage-gate.md` for the exact XML shape
 - **This percentage never gates PASS/FAIL in this sub-task.** A low percentage is

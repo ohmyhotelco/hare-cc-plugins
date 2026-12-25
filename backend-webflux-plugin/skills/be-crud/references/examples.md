@@ -56,7 +56,7 @@ Input: `be-crud Employee email:String:unique:pattern=email displayName:String:ma
    ======================================
 
    Files created (verified):
-     src/main/resources/migration/V1__create_employee_table.sql
+     src/main/resources/migration/V1__create_employee_table.sql   (under {moduleDir}/ when the config names a module, like every path below)
      src/main/java/com/example/data/Employee.java
      src/main/java/com/example/data/EmployeeRepository.java
      src/main/java/com/example/command/CreateEmployee.java

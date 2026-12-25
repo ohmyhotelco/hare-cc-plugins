@@ -41,7 +41,7 @@ R2DBC in the same system.
   `docs/decisions.md` Decision 7 for the current — partially open — guidance on
   nested transactional composition)
 - **MyBatis profile**: `mybatis-spring-boot-starter`, XML mappers under
-  `src/main/resources/mapper/`, blocking calls wrapped with
+  `{moduleDir}/src/main/resources/mapper/`, blocking calls wrapped with
   `Mono.fromCallable(...).subscribeOn(Schedulers.boundedElastic())`
 - **Default guidance**: new bounded contexts default to R2DBC (simplest, purely
   reactive); use MyBatis when extending an existing MyBatis-based module's
@@ -52,7 +52,7 @@ R2DBC in the same system.
   value `database` accepts is `h2` as a sample-time stand-in run in MySQL mode
 - R2DBC MySQL driver: pin `io.asyncer:r2dbc-mysql:1.4.3` (the 1.4 line is the one that supports Spring Boot 4 / Spring Data R2DBC 4; 1.1.x predates it) — never `dev.miku:*`
   (archived; see `docs/decisions.md` Decision 5)
-- Migration: manual SQL files under `{resourcesDir}/migration/V{n}__{description}.sql`
+- Migration: manual SQL files under `{moduleDir}/src/main/resources/migration/V{n}__{description}.sql`
   — no Flyway, no Liquibase (see `docs/decisions.md` Decision 3). Application of the
   SQL is out of this plugin's scope.
 
@@ -346,7 +346,7 @@ At any point:
 
 State is tracked in `{workDocDir}/.progress/{feature}.json`. See `templates/progress-schema.md` for the full schema.
 
-**A status is only as good as the tree it was earned on.** `be-verify` records `scripts/source-tree-hash.sh` (src/, build and settings files, config/, gradle/) as `pipeline.verification.tree`; `be-review` and `be-jira-auto` recompute it and refuse a `verified`/`reviewed`/`done` status on a different tree — the code goes back through `be-verify`; `be-commit` compares the **staged** tree and asks before committing a mismatch, then marks the record `committed` so later tickets do not trip over it. Editing source after verification never demotes the status by itself; the hash is what makes the edit visible.
+**A status is only as good as the tree it was earned on.** `be-verify` records `scripts/source-tree-hash.sh` (src/, build and settings files, config/, gradle/, libs/, included builds; with `config.module` set, `--module` limits the subprojects to that one and its project dependencies) as `pipeline.verification.tree`; `be-review` and `be-jira-auto` recompute it and refuse a `verified`/`reviewed`/`done` status on a different tree — the code goes back through `be-verify`; `be-commit` compares the **staged** tree and asks before committing a mismatch, then marks the record `committed` so later tickets do not trip over it. Editing source after verification never demotes the status by itself; the hash is what makes the edit visible.
 
 ### Demotion Warning
 
@@ -466,13 +466,16 @@ Subagents never inherit session history. Coordinator skills construct only the p
 - `buildCommand`: Full build command (default: `{gradleCommand} build`)
 - `testCommand`: Test-only command (default: `./gradlew test`)
 - `basePackage`: Root Java package (e.g., "com.example") — in a path such as `{sourceDir}/{basePackage}/` it stands for the package with `.` replaced by `/` (`src/main/java/com/example/`)
-- `sourceDir`: Main source directory (default: `src/main/java`)
-- `testDir`: Test source directory (default: `src/test/java`)
+- `module`: optional; the Gradle project path of the one subproject this config is for (`:orders-api`, `:services:orders`). Absent: the whole build, as before 0.3.0. See `docs/decisions.md` Decision 10
+- `moduleDir`: that project's directory relative to the Gradle root, derived by `be-init`; `""` without a module, and then `{moduleDir}/` in a path is nothing, not a leading slash
+- `taskPrefix`: `module` + `:`, derived by `be-init`; `""` without a module. Every task-level Gradle call is `{gradleCommand} {taskPrefix}<task>`
+- `sourceDir`: Main source directory (default: `src/main/java`, under `moduleDir` with a module)
+- `testDir`: Test source directory (default: `src/test/java`, under `moduleDir` with a module)
 - `architecture`: `"cqrs"` (default) -- determines package structure and templates
 - `dataProfile`: `"r2dbc"` | `"mybatis"` | `"both"` (default `"both"`) — see `docs/decisions.md` Decision 1
 - `webLayer`: `"functional"` (default, RouterFunction/HandlerFunction) | `"annotated"` (@RestController exception) — see `docs/decisions.md` Decision 2
 - `database`: `"mysql"` (default; what `be-crud` generates for) | `"h2"` (sample-only stand-in, MySQL mode) — `be-init` stops on any other value
-- `migration`: `"manual-sql"` (default, no runner) | `"flyway"` | `"liquibase"` (only if a project explicitly opts back in) — informational: generation always writes plain SQL to `src/main/resources/migration/` and registers nothing; a runner-based project points its runner there or includes the file itself
+- `migration`: `"manual-sql"` (default, no runner) | `"flyway"` | `"liquibase"` (only if a project explicitly opts back in) — informational: generation always writes plain SQL to `{moduleDir}/src/main/resources/migration/` and registers nothing; a runner-based project points its runner there or includes the file itself
 - `checkstyle`: Whether checkstyle is enabled (detected by `be-init`; `false` when the Gradle plugin is absent — a `true` on a project without it fails every be-verify run)
 - `coverage`: Whether the JaCoco coverage row runs in `be-verify` (`true` only when the `jacoco` plugin is applied — `be-init` detects it; the percentage is report-only, no threshold — see `docs/decisions.md` Decision 6)
 - `lombokEnabled`: Whether Lombok is used (detected by `be-init`; `false` when the dependency is absent)

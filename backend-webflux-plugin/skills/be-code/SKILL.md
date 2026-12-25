@@ -72,7 +72,7 @@ If the argument is a feature name (not a file path):
    - First, check if `{workDocDir}/{feature-name}.md` exists
      - If found: treat it as the work document — read it, extract `- [ ]` scenarios, and skip to Step 3.5 (same as file path mode)
    - If no matching work document:
-     - Explore existing code: scan `{sourceDir}/{basePackage}/` for related entities, controllers, commands, queries
+     - Explore existing code: scan `{sourceDir}/{basePackage}/` for related entities, controllers, commands, queries. `config.webLayer` applies to a new domain; a new file in an existing domain follows the web style that domain already uses (Decision 11)
      - Read existing work documents in `{workDocDir}/` for patterns
      - Check for any related PRD/TSD documents
 

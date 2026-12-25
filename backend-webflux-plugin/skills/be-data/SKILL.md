@@ -27,7 +27,7 @@ Decision 1 for why this plugin supports both R2DBC and MyBatis.
 **Tools**: Grep/Glob/Read cover every pattern match in Step 2. Bash is only for
 read-only checks those three can't do — e.g. rule 13's "no corresponding entry
 recorded" check, which requires confirming whether a migration-tracking mechanism
-exists anywhere in the repo (`git log --oneline -- src/main/resources/migration/`,
+exists anywhere in the repo (`git log --oneline -- {moduleDir}/src/main/resources/migration/`,
 or a project-specific tracking file). Never use Bash to reimplement a Grep/Glob
 pattern match.
 
@@ -51,8 +51,8 @@ pattern match.
   - Otherwise audit the specified file or directory
 - If no argument: audit all files in `{sourceDir}/{basePackage}/data/`,
   `{sourceDir}/{basePackage}/commandmodel/`, `{sourceDir}/{basePackage}/querymodel/`,
-  `src/main/resources/mapper/` (MyBatis XML), and migration files
-  (`src/main/resources/migration/`)
+  `{moduleDir}/src/main/resources/mapper/` (MyBatis XML; no `{moduleDir}/` without a module), and migration files
+  (`{moduleDir}/src/main/resources/migration/`)
 - If the resolved scope matches zero files — the default directories don't exist, or
   an argument-provided directory exists but contains none of the relevant file
   types — stop and report `No data-layer files found in {scope} — nothing to audit`.
@@ -197,7 +197,7 @@ Check each in-scope file against these rules. Every match found here is a
       plugin generates migrations but never applies them — flag if the project has no
       visible process for tracking which migrations ran, since that is now entirely
       the project's responsibility, not a tool's)
-    - New/changed DDL in `src/main/resources/migration/` has no corresponding note
+    - New/changed DDL in `{moduleDir}/src/main/resources/migration/` has no corresponding note
       that it still needs to be reconciled into the project's canonical schema
       source of truth (e.g. a central `db-schema/` definition, where one exists) —
       this plugin's migration file is how the change gets applied to a running

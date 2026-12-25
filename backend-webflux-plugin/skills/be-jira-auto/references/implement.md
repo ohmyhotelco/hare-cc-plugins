@@ -41,9 +41,9 @@ sees a scenario list, never "this entity needs a new column" as a task in
 its own right:
 
 1. Determine `{next}` the same way `skills/be-crud/SKILL.md`'s Shared
-   Derivation Rules do (glob `src/main/resources/migration/V*__*.sql`,
+   Derivation Rules do (glob `{moduleDir}/src/main/resources/migration/V*__*.sql`,
    take the max version + 1), and write
-   `src/main/resources/migration/V{next}__alter_{snake_case_table}_add_{field}.sql`
+   `{moduleDir}/src/main/resources/migration/V{next}__alter_{snake_case_table}_add_{field}.sql`
    with the new column(s) -- one migration per entity, even when it gains
    more than one field.
 2. Edit the entity class (R2DBC: `@Column`-annotated field; MyBatis: plain
