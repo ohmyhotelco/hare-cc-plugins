@@ -92,7 +92,7 @@ rather than disappearing from the audit.
 
 #### JaCoco Line Coverage (informational, cross-reference with `be-verify`)
 
-If a JaCoco report already exists at `build/reports/jacoco/test/jacocoTestReport.xml`
+If a JaCoco report already exists at `{moduleDir}/build/reports/jacoco/test/jacocoTestReport.xml` (`{moduleDir}/` is nothing when `config.moduleDir` is empty or absent)
 from a prior `be-verify` run, read it and report the line-coverage percentage
 alongside this audit's findings — for context only, not as a pass/fail gate (that
 remains `be-verify`'s report-only Coverage row, see `docs/decisions.md` Decision 6).
@@ -109,7 +109,7 @@ If the user wants timing analysis, run:
 {config.testCommand}
 ```
 
-then read per-test durations from the JUnit XML Gradle writes — `build/test-results/test/TEST-*.xml`,
+then read per-test durations from the JUnit XML Gradle writes — `{moduleDir}/build/test-results/test/TEST-*.xml`,
 the `time` attribute of each `<testcase>` (Gradle's console prints no durations at any log level,
 `--info` included; a number not read from the XML is invented) — and flag:
 - Integration tests (`@SpringBootTest` + `WebTestClient`) taking > 500ms each

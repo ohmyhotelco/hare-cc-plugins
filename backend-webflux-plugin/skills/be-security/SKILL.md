@@ -34,10 +34,10 @@ the doubt, rather than silently dropping it.
 - If argument provided: audit the specified file or directory
   - If the path does not exist, report `Path not found: {path}` and stop — do not
     fall back to scanning the default scope
-- If no argument: audit all files in `{sourceDir}/{basePackage}/` (`basePackage` with `.` → `/`, ${CLAUDE_PLUGIN_ROOT}/CLAUDE.md § Configuration) **and** `src/main/resources/` (the Secrets & Configuration rules are about `application*.yml`/`.properties`, JSON/TOML and compose files, which live there, not in the package)
+- If no argument: audit all files in `{sourceDir}/{basePackage}/` (`basePackage` with `.` → `/`, ${CLAUDE_PLUGIN_ROOT}/CLAUDE.md § Configuration) **and** `{moduleDir}/src/main/resources/` (`{moduleDir}/` is nothing when `config.moduleDir` is empty or absent; the Secrets & Configuration rules are about `application*.yml`/`.properties`, JSON/TOML and compose files, which live there, not in the package)
   - If neither location holds a file to audit, report
-    `No source files found in {sourceDir}/{basePackage}/ or src/main/resources/ — nothing to audit` and stop (a resources-only tree is still audited for secrets)
-- Include MyBatis XML mappers under `src/main/resources/mapper/` in scope whenever
+    `No source files found in {sourceDir}/{basePackage}/ or {moduleDir}/src/main/resources/ — nothing to audit` and stop (a resources-only tree is still audited for secrets)
+- Include MyBatis XML mappers under `{moduleDir}/src/main/resources/mapper/` in scope whenever
   `dataProfile` is `"mybatis"` or `"both"` — the Injection checks in Step 2 require
   them; a scope that only walks `.java` files misses every mapper-level
   vulnerability
@@ -92,7 +92,7 @@ Check each in-scope file against these rules. Every match found here is a
    - `@Query` built from user input without parameterization
    - **MyBatis XML mapper: `${param}` used for a value that originates from request
      input** (`<select>`, `<update>`, `<insert>`, `<delete>` in
-     `src/main/resources/mapper/*.xml`) — `${}` performs raw string substitution before
+     `{moduleDir}/src/main/resources/mapper/*.xml`) — `${}` performs raw string substitution before
      the SQL is prepared, so any request-controlled value passed through it is a
      direct SQL injection vector. `#{param}` is the safe form: it binds a
      `PreparedStatement` parameter and never substitutes raw text.

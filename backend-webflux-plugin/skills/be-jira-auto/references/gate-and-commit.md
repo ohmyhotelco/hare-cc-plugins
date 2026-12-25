@@ -11,7 +11,7 @@ interleave their stops and lock handling. Run them one after the other,
 are read from its own output before `be-review`'s steps begin):
 
 ```
-Skill(skill: "backend-webflux-plugin:be-security", args: "")   # no argument = its default scope: the whole base package plus src/main/resources (a dotted basePackage is not a path)
+Skill(skill: "backend-webflux-plugin:be-security", args: "")   # no argument = its default scope: the whole base package plus the module's src/main/resources (a dotted basePackage is not a path)
 Skill(skill: "backend-webflux-plugin:be-review", args: "{feature} --yes")
 ```
 
@@ -113,7 +113,7 @@ Skill(skill: "backend-webflux-plugin:be-review", args: "{feature} --yes")
    `be-fix`/`be-build` changed the tree every earlier feature was verified
    on. For each feature (in `features` order) whose
    `pipeline.verification.tree` differs from the current
-   `{pluginRoot}/scripts/source-tree-hash.sh`, run
+   `{pluginRoot}/scripts/source-tree-hash.sh` (`--module {module}` when `config.module` is set), run
    `be-verify {feature} --yes` then `be-review {feature} --yes` (Step 7's
    freshness check applies); a FAIL goes
    through Step 8 for that feature (its bounds apply). A pass that changed
@@ -142,7 +142,7 @@ Skill(skill: "backend-webflux-plugin:be-review", args: "{feature} --yes")
    also prompts when a `reviewed`/`done` feature not yet
    `pipeline.verification.committed` has a `pipeline.verification.tree`
    that differs from `{pluginRoot}/scripts/source-tree-hash.sh
-   --staged` -- compute that once after item 2 and compare; after item 0 a
+   --staged` (`--module {module}` when `config.module` is set) -- compute that once after item 2 and compare; after item 0 a
    mismatch here means item 2 missed a file: stage it (a file outside the
    Step 2 locations is not this feature's -- stop with `NEEDS-INPUT`).
 3. ```

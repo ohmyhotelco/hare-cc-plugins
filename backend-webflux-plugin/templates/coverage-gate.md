@@ -60,8 +60,8 @@ test {
 
 ## Reading the Result
 
-`be-verify` runs `{gradleCommand} jacocoTestReport` (the wrapper — never a task appended to `buildCommand`) and parses the line-coverage
-percentage from `build/reports/jacoco/test/jacocoTestReport.xml`:
+`be-verify` runs `{gradleCommand} {taskPrefix}jacocoTestReport` (the wrapper — never a task appended to `buildCommand`) and parses the line-coverage
+percentage from `{moduleDir}/build/reports/jacoco/test/jacocoTestReport.xml` (`{moduleDir}/` is nothing without a module):
 
 ```xml
 <report>

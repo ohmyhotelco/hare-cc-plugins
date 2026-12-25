@@ -495,6 +495,23 @@ hashes it whole.
 references; anything it cannot read moves the hash to `full` and says so on stderr instead of being
 skipped.
 
+**Amendment (2026-12-24, ELS-4418, step 1).** Two points changed while the rule was
+built, because a target can declare every dependency in the root build file:
+
+1. A root `subprojects {}` or `allprojects {}` block forces the full hash only when it names a project
+   (`project(...)`, `projects.x`) or holds one the script cannot read. A block that declares only
+   external libraries does not: it adds no project to the closure, and the root build file is in the
+   root set, so an edit to it changes the hash anyway. Under the original wording such a build always
+   got the full hash, and the closing run "a change in an unrelated module does not stale the record"
+   could not pass on it.
+2. A root block `project(':orders-api') { dependencies { implementation project(':common') } }` counts as
+   `:orders-api` declaring `:common`. The original text read only the module's own build file, so that
+   dependency would have been missed and the hash would have covered too little. A `project(...)`
+   reference anywhere else in the root file may apply to any project and forces the full hash.
+
+A `project(` reference in a script under the root `gradle/` directory also forces the full hash, as one
+under `buildSrc/` does. The parsing is in `scripts/gradle-projects.sh`.
+
 ## Decision 14: `be-crud` on Spring Boot 3 — deferred, with a clear stop
 
 **Decision:** 0.3.0 adds no Boot 3 branch to `be-crud`. `be-crud` reads `sourceDir` from config and,

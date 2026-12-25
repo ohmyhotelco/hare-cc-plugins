@@ -57,7 +57,7 @@ branch it actually needs:
 
 ### Manual SQL Migration (see Decision 3 — no migration-runner tool)
 
-`src/main/resources/migration/V{N}__create_employee_table.sql`:
+`{moduleDir}/src/main/resources/migration/V{N}__create_employee_table.sql`:
 
 ```sql
 CREATE TABLE IF NOT EXISTS employee (

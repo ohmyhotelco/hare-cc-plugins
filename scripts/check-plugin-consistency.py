@@ -43,6 +43,7 @@ WIRING = {
     "routerMode", "serverState", "formStack", "e2eTool", "mockFirst", "renderingDefault",
     "i18n", "localesDir", "prettierTemplate", "eslintTemplate", "skills", "fixMode",
     "reviewReportFile", "e2eReportFile", "devPort", "standalone", "mode",
+    "module", "moduleDir", "taskPrefix",
 }
 
 # Only tools whose use leaves a *syntactically distinctive* trace. `Write` and `Edit` are ordinary

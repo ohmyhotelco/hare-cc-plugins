@@ -549,6 +549,8 @@ Reproduce → Hypothesize (exactly 3) → Test → Confirm. Classifies errors as
 | `buildCommand` | Full build command | `"./gradlew build"` |
 | `testCommand` | Test-only command | `"./gradlew test"` |
 | `basePackage` | Root Java package | `"com.example"` |
+| `module` | Optional. Gradle project path of the subproject to build, test and hash (`be-init --module :orders-api`) | absent (the whole build) |
+| `moduleDir`, `taskPrefix` | Derived from `module` by `be-init` | `""` |
 | `sourceDir` | Main source directory | `"src/main/java"` |
 | `testDir` | Test source directory | `"src/test/java"` |
 | `architecture` | Architecture pattern — determines package structure and templates | `"cqrs"` |
@@ -701,7 +703,7 @@ docs/            Documentation, including docs/decisions.md (data-profile,
                  web-layer, migration, database, driver, and coverage-tool
                  decision record — read before changing templates)
 examples/        Sample generated service (see examples/employee-service/)
-scripts/         source-tree-hash.sh (the tree the gates certify), pre-commit-check.sh
+scripts/         source-tree-hash.sh (the tree the gates certify), gradle-projects.sh (modules and their dependencies), pre-commit-check.sh
                  (be-commit's secret scan), session-init.sh and validate-build-state.sh
                  (hooks)
 hooks/           hooks.json — SessionStart reports the config state; PostToolUse nudges after build/migration edits

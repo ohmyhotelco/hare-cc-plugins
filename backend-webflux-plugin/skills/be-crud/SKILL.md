@@ -30,7 +30,7 @@ These mechanical transforms recur across the steps below — apply them exactly 
 - **PascalCase → snake_case** (table/column names, Step 4 #1): insert `_` before each uppercase letter that follows a lowercase letter or digit, then lowercase the result. `LeaveRequest` → `leave_request`.
 - **PascalCase → kebab-case** (progress file names, work document names — Steps 0.5, 2.5, 2.6, 6): same rule as snake_case, using `-` instead of `_`. `LeaveRequest` → `leave-request`.
 - **Pluralization for URL paths** (Step 2, `/{domain}/{entities}`): append `s` to the kebab-case form's last word, `es` if that word ends in `s`/`x`/`ch`/`sh`, or replace a consonant+`y` ending with `ies` (`category` → `categories`, `policy` → `policies`; `key` → `keys`). `leave-request` → `leave-requests`; `expense` → `expenses`.
-- **Next migration version number** (Step 4 #1): Glob `src/main/resources/migration/V*__*.sql`, extract the integer between `V` and the first `__` from each matched filename, take the max (0 if no files exist), and use `max + 1`. Plain integers, no zero-padding: `V1`, `V2`, … `V10`.
+- **Next migration version number** (Step 4 #1): Glob `{moduleDir}/src/main/resources/migration/V*__*.sql` (`{moduleDir}/` is nothing when `config.moduleDir` is empty or absent), extract the integer between `V` and the first `__` from each matched filename, take the max (0 if no files exist), and use `max + 1`. Plain integers, no zero-padding: `V1`, `V2`, … `V10`.
 
 ### Step 0: Validate Configuration
 
@@ -38,6 +38,7 @@ These mechanical transforms recur across the steps below — apply them exactly 
 2. If missing, tell the user to run `/backend-webflux-plugin:be-init` first and stop
 3. Read `config.architecture` — currently only `cqrs` is supported
 4. Read `config.dataProfile` (`"r2dbc" | "mybatis" | "both"`) and `config.webLayer` (`"functional" | "annotated"`) — these gate which templates are used in Step 4. See `docs/decisions.md` Decision 1 and Decision 2.
+5. Read `config.springBootVersion`. A `3.x` value: stop before writing anything and say "Spring Boot 3 is not supported by be-crud (Decision 14); use be-code from a work document". No lock is held yet at this step. When the value is missing or `unknown`, read the version as `be-init` Step 2 item 3 does and apply the same rule
 
 ### Step 0.5: Detect Plan Mode
 

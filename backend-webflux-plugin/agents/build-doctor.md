@@ -21,7 +21,7 @@ The skill will provide these parameters in the prompt:
 
 ### Step 1: Execute Build
 
-Run the build command from config (default: `./gradlew build`):
+Run the build command from config (default: `./gradlew build`). `be-init` writes it for the configured module (`./gradlew :orders-api:build`); any other Gradle task you run takes the same prefix, `{gradleCommand} {config.taskPrefix}<task>`:
 
 ```bash
 {config.buildCommand}

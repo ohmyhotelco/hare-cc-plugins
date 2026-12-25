@@ -83,7 +83,7 @@ ticket.
    first." Do not guess config values, do not run any git/gradle command
    after this.
 3. Record `buildCommand`, `testCommand`, `basePackage`, `sourceDir`,
-   `testDir`, `workDocDir`, `dataProfile`, `webLayer`, `workingLanguage`
+   `testDir`, `module`, `moduleDir`, `taskPrefix`, `workDocDir`, `dataProfile`, `webLayer`, `workingLanguage`
    for use in every later step.
 
 ### Step 0.5: Discover the Jira MCP Tool
@@ -154,7 +154,8 @@ Call the issue-lookup tool resolved in Step 0.5 with `{jiraKey}`.
    - **Not found**: investigate the existing codebase yourself -- scan
      `{sourceDir}/{basePackage}/data/` for entities that already exist,
      scan `{sourceDir}/{basePackage}/` for existing domain packages, and
-     glob `src/main/resources/migration/` for the next migration version
+     glob `{moduleDir}/src/main/resources/migration/` (`{moduleDir}/` is nothing when `config.moduleDir` is empty or absent)
+     for the next migration version
      (mirror `agents/backend-planner.md` Phase 1's scan). Draft a
      **Proposed Solution** using Phase 2's mapping rules from the
      summary/description/AC alone. This proposal is not authoritative --
@@ -225,14 +226,14 @@ When Step 1 had to draft its own Proposed Solution:
    `git stash` or `git checkout .` to clear it yourself. **Exception -- a
    resume of this ticket:** when the current branch already carries
    `{jiraKey}` (item 2) and every dirty path lies under `{sourceDir}`,
-   `{testDir}`, `src/main/resources/`, `config/`, `gradle/`, `buildSrc/`,
+   `{testDir}`, `{moduleDir}/src/main/resources/`, `config/`, `gradle/`, `buildSrc/`,
    `{workDocDir}`, or is a `build.gradle(.kts)` / `settings.gradle(.kts)` /
    `gradle.properties` / `gradlew` file (be-crud edits `application.yml`,
    `be-build` may edit the build) **and is in the run state's `dirty`
    list** (a path that is not was edited during the pause: stop with
    `NEEDS-INPUT` naming it and offering `notes: own-dirty` — two exceptions: the security fix a Step 7 stop
    asked for, when its paths lie under `{sourceDir}`, `{testDir}` or
-   `src/main/resources/` (be-security's credential rules point at
+   `{moduleDir}/src/main/resources/` (be-security's credential rules point at
    `application*.yml`), and `notes: own-dirty` — the user vouching that every dirty path
    is this pipeline's), the
    tree is this pipeline's own in-progress work left by a `NEEDS-INPUT` exit (a
@@ -248,7 +249,7 @@ When Step 1 had to draft its own Proposed Solution:
    **capped at Step 6 when
    the code changed since it was verified**: a report naming Step 7, 8 or 9
    re-enters at Step 6 instead whenever `${CLAUDE_PLUGIN_ROOT}/scripts/
-   source-tree-hash.sh` (exit 0 and a 40-hex id, else `NEEDS-INPUT`: the
+   source-tree-hash.sh` (`--module {module}` when `config.module` is set; exit 0 and a 40-hex id, else `NEEDS-INPUT`: the
    tooling is broken)
    differs from the feature's
    `pipeline.verification.tree` (a manual security fix, an escalation
